@@ -1,41 +1,34 @@
-import { NextResponse } from "next/server";
-import { addProduct, getCategories, parseProductInput, queryProducts } from "../../lib/products";
+import { products } from "./data";
 
-function toNumber(value: string | null, fallback: number) {
-  if (value === null || value.trim() === "") return fallback;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-// GET /api/products?search=stul&minPrice=100000&maxPrice=500000&category=Mebel&status=Faol
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
 
-  const products = queryProducts({
-    search: searchParams.get("search") ?? "",
-    minPrice: toNumber(searchParams.get("minPrice"), 0),
-    maxPrice: toNumber(searchParams.get("maxPrice"), Infinity),
-    category: searchParams.get("category") ?? "",
-    status: searchParams.get("status") ?? "",
+  const search = searchParams.get("search") || "";
+  const minPrice = Number(searchParams.get("minPrice")) || 0;
+  const maxPrice = Number(searchParams.get("maxPrice")) || Infinity;
+
+  const filtered = products.filter((product) => {
+    const matchesTitle = product.title.toLowerCase().includes(search.toLowerCase());
+    const matchesPrice = product.price >= minPrice && product.price <= maxPrice;
+    return matchesTitle && matchesPrice;
   });
 
-  return NextResponse.json({
-    products,
-    total: products.length,
-    categories: getCategories(),
-  });
+  return Response.json(filtered);
 }
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "JSON noto'g'ri." }, { status: 400 });
+  const body = await request.json();
+
+  if (!body.title || !(Number(body.price) >= 0)) {
+    return Response.json({ message: "Noto'g'ri ma'lumot" }, { status: 400 });
   }
 
-  const parsed = parseProductInput(body);
-  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
+  const product = {
+    id: products.length ? Math.max(...products.map((p) => p.id)) + 1 : 1,
+    title: String(body.title),
+    price: Number(body.price),
+  };
+  products.push(product);
 
-  return NextResponse.json(addProduct(parsed.value), { status: 201 });
+  return Response.json({ message: "Product created", product }, { status: 201 });
 }

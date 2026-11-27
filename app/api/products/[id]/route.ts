@@ -1,34 +1,49 @@
-import { NextResponse } from "next/server";
-import { deleteProduct, getProduct, parseProductInput, updateProduct } from "../../../lib/products";
+import { products } from "../data";
 
-type Context = { params: Promise<{ id: string }> };
-
-const notFound = () => NextResponse.json({ error: "Mahsulot topilmadi." }, { status: 404 });
-
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const { id } = await params;
-  const product = getProduct(Number(id));
-  return product ? NextResponse.json(product) : notFound();
-}
+  const product = products.find((p) => p.id === Number(id));
 
-export async function PATCH(request: Request, { params }: Context) {
-  const { id } = await params;
-
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "JSON noto'g'ri." }, { status: 400 });
+  if (!product) {
+    return Response.json({ message: "Product not found" }, { status: 404 });
   }
 
-  const parsed = parseProductInput(body);
-  if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
-
-  const product = updateProduct(Number(id), parsed.value);
-  return product ? NextResponse.json(product) : notFound();
+  return Response.json(product);
 }
 
-export async function DELETE(_request: Request, { params }: Context) {
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
   const { id } = await params;
-  return deleteProduct(Number(id)) ? NextResponse.json({ success: true }) : notFound();
+  const body = await request.json();
+  const product = products.find((p) => p.id === Number(id));
+
+  if (!product) {
+    return Response.json({ message: "Product not found" }, { status: 404 });
+  }
+
+  product.title = body.title;
+  product.price = Number(body.price);
+
+  return Response.json({ message: "Product updated", product });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const index = products.findIndex((p) => p.id === Number(id));
+
+  if (index === -1) {
+    return Response.json({ message: "Product not found" }, { status: 404 });
+  }
+
+  products.splice(index, 1);
+
+  return Response.json({ message: "Product deleted" });
 }
